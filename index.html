@@ -14,6 +14,7 @@
       --construction: #00e000; /* Construction limit - bright green */
       --parcels: #ff7a00;      /* Parcel boundaries - bright orange */
       --proposed: #8e44ad;     /* Proposed boundary - purple */
+      --cl49: #006400;         /* 49.5 ft centerline corridor - dark green */
       --panel-bg: rgba(255, 255, 255, 0.96);
     }
     html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -39,6 +40,7 @@
     .swatch.construction { background: rgba(0,224,0,0.12); border: 2px dotted var(--construction); }
     .swatch.parcels { background: transparent; border: 2px solid var(--parcels); }
     .swatch.proposed { background: rgba(142,68,173,0.12); border: 2px solid var(--proposed); }
+    .swatch.cl49 { background: transparent; border: 2px dotted var(--cl49); }
     .btn { margin-top: 14px; width: 100%; padding: 8px; font-size: 12.5px; font-weight: 600;
       color: #333; background: #f3f3f3; border: 1px solid #ddd; border-radius: 7px; cursor: pointer; }
     .btn:hover { background: #ececec; }
@@ -91,6 +93,14 @@
       <label for="toggle-proposed">
         <span class="name"><span class="swatch proposed"></span>Proposed Boundary</span>
         <span class="desc">Proposed 56&prime; modification to the Day ROW (north edge at 31.25&prime; from Cedar St to West St).</span>
+      </label>
+    </div>
+
+    <div class="layer">
+      <input type="checkbox" id="toggle-cl49" />
+      <label for="toggle-cl49">
+        <span class="name"><span class="swatch cl49"></span>49.5&prime; around centerline</span>
+        <span class="desc">A 49.5 ft wide corridor (24.75 ft each side) centered on the existing road centerline.</span>
       </label>
     </div>
 
@@ -541,6 +551,22 @@
           ]]}}]
     };
 
+    /* ---- 49.5 ft corridor centered on the existing road centerline (from centerline-49ft-corridor.geojson) ---- */
+    const centerline49 = {
+      "type":"FeatureCollection",
+      "features":[{"type":"Feature","properties":{"name":"49.5 ft centerline corridor","source":"24.75 ft each side of the existing centerline (Day survey)"},"geometry":{"type":"Polygon","coordinates":[[
+            [-72.57515041,44.26019784],[-72.57524042,44.26007846],[-72.5750009,44.25998518],[-72.57462521,44.25985038],
+            [-72.57379938,44.25953568],[-72.57304609,44.25919648],[-72.57255024,44.25896818],[-72.57185921,44.25864731],
+            [-72.57179562,44.25861696],[-72.57132655,44.25839316],[-72.57030563,44.25791728],[-72.570178,44.25785361],
+            [-72.56995228,44.25774095],[-72.56982999,44.25767991],[-72.56881336,44.25715502],[-72.5681795,44.25686273],
+            [-72.5674793,44.25653762],[-72.56619093,44.25596097],[-72.56609106,44.25607623],[-72.56737848,44.25665245],
+            [-72.5680772,44.2569769],[-72.56870617,44.25726684],[-72.56972002,44.25779032],[-72.5698445,44.25785248],
+            [-72.57007023,44.25796514],[-72.57020226,44.25803094],[-72.5712232,44.25850683],[-72.57169111,44.25873008],
+            [-72.5717565,44.25876128],[-72.57244796,44.25908235],[-72.57294513,44.25931125],[-72.57370505,44.25965333],
+            [-72.57453796,44.25997083],[-72.57491428,44.26010586],[-72.57515041,44.26019784]
+          ]]}}]
+    };
+
     mapboxgl.accessToken = 'pk.eyJ1IjoiZGF2aWQtb3J5IiwiYSI6ImNqdGdkZ3EyajAyeWgzeXAyN3g5ZGRzdHMifQ.5Y-TybBtlTLo6SnQzcZbhQ';
 
     const map = new mapboxgl.Map({
@@ -607,9 +633,17 @@
         paint: { 'line-color': '#8e44ad', 'line-width': 2.5 }
       });
 
+      // --- 49.5 ft corridor centered on centerline (dark green, small dots) ---
+      map.addSource('cl49', { type: 'geojson', data: centerline49 });
+      map.addLayer({
+        id: 'cl49-line', type: 'line', source: 'cl49',
+        layout: { visibility: 'none', 'line-cap': 'round' },
+        paint: { 'line-color': '#006400', 'line-width': 2.5, 'line-dasharray': [0.3, 2.4] }
+      });
+
       // Popups
       const popup = new mapboxgl.Popup({ closeButton: false });
-      [['day-fill','Day Survey ROW'], ['arsenlis-fill','Arsenlis ROW'], ['construction-line','Reconstructed roadway footprint'], ['proposed-line','Proposed Boundary']].forEach(([id]) => {
+      [['day-fill','Day Survey ROW'], ['arsenlis-fill','Arsenlis ROW'], ['construction-line','Reconstructed roadway footprint'], ['proposed-line','Proposed Boundary'], ['cl49-line','49.5 ft around centerline']].forEach(([id]) => {
         map.on('click', id, (e) => {
           const p = e.features[0].properties;
           new mapboxgl.Popup()
@@ -639,6 +673,8 @@
       setVisible(['parcels-line'], e.target.checked));
     document.getElementById('toggle-proposed').addEventListener('change', e =>
       setVisible(['proposed-line'], e.target.checked));
+    document.getElementById('toggle-cl49').addEventListener('change', e =>
+      setVisible(['cl49-line'], e.target.checked));
     document.getElementById('fit-btn').addEventListener('click', () =>
       map.fitBounds(bounds, { padding: 80 }));
   </script>
