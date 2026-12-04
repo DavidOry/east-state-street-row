@@ -41,6 +41,7 @@
     .swatch.parcels { background: transparent; border: 2px solid var(--parcels); }
     .swatch.proposed { background: rgba(142,68,173,0.12); border: 2px solid var(--proposed); }
     .swatch.cl49 { background: transparent; border: 2px dotted var(--cl49); }
+    .swatch.monuments { width: 14px; height: 14px; background: #000; border: none; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
     .btn { margin-top: 14px; width: 100%; padding: 8px; font-size: 12.5px; font-weight: 600;
       color: #333; background: #f3f3f3; border: 1px solid #ddd; border-radius: 7px; cursor: pointer; }
     .btn:hover { background: #ececec; }
@@ -101,6 +102,14 @@
       <label for="toggle-cl49">
         <span class="name"><span class="swatch cl49"></span>49.5&prime; around centerline</span>
         <span class="desc">A 49.5 ft wide corridor (24.75 ft each side) centered on the existing road centerline.</span>
+      </label>
+    </div>
+
+    <div class="layer">
+      <input type="checkbox" id="toggle-monuments" />
+      <label for="toggle-monuments">
+        <span class="name"><span class="swatch monuments"></span>Monuments</span>
+        <span class="desc">Day survey monuments 4, 6, 8 and the 56/58 deed walkway reference pipe.</span>
       </label>
     </div>
 
@@ -567,6 +576,83 @@
           ]]}}]
     };
 
+    /* ---- Monuments (Day survey 4,6,8 + 56/58 deed walkway pipe) ---- */
+    const monuments = {
+  "type": "FeatureCollection",
+  "name": "Day survey monuments 4,6,8 and 56/58 deed walkway pipe",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "marker": "Day monument 4",
+        "description": "Iron pipe 2\" down 0.7 in gravel",
+        "station_offset": "7+88.11 L21.58",
+        "type": "existing monument (Day survey)"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -72.57264781,
+          44.25916403
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "marker": "Day monument 6",
+        "description": "Iron pipe 1 1/4\" 1ft reveal, bent SW",
+        "station_offset": "16+53.01 L27.29",
+        "type": "existing monument (Day survey)"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -72.56987224,
+          44.2578748
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "marker": "Day monument 8",
+        "description": "Iron pipe 1\" down 0.2",
+        "station_offset": "17+33.17 L22.59",
+        "type": "existing monument (Day survey)"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -72.56963029,
+          44.25773669
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "marker": "Walkway reference pipe (56/58 deed)",
+        "description": "Iron pipe in NE edge of walkway; POB of 56/58 East State deed is 2.2 ft N50\u00b050E of it",
+        "type": "deed reference pipe (estimated)"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -72.57249623,
+          44.25909386
+        ]
+      }
+    }
+  ]
+};
+
     mapboxgl.accessToken = 'pk.eyJ1IjoiZGF2aWQtb3J5IiwiYSI6ImNqdGdkZ3EyajAyeWgzeXAyN3g5ZGRzdHMifQ.5Y-TybBtlTLo6SnQzcZbhQ';
 
     const map = new mapboxgl.Map({
@@ -641,6 +727,33 @@
         paint: { 'line-color': '#006400', 'line-width': 2.5, 'line-dasharray': [0.3, 2.4] }
       });
 
+      // --- Monuments (black hexagons) ---
+      if (!map.hasImage('black-hex')) {
+        const s = 22, cv = document.createElement('canvas'); cv.width = s; cv.height = s;
+        const cx = cv.getContext('2d'); cx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI / 180 * (60 * i - 90);
+          const px = s/2 + (s/2 - 2) * Math.cos(a), py = s/2 + (s/2 - 2) * Math.sin(a);
+          i ? cx.lineTo(px, py) : cx.moveTo(px, py);
+        }
+        cx.closePath(); cx.fillStyle = '#000'; cx.fill();
+        cx.lineWidth = 1.5; cx.strokeStyle = '#fff'; cx.stroke();
+        map.addImage('black-hex', cx.getImageData(0, 0, s, s));
+      }
+      map.addSource('monuments', { type: 'geojson', data: monuments });
+      map.addLayer({
+        id: 'monuments-sym', type: 'symbol', source: 'monuments',
+        layout: { visibility: 'none', 'icon-image': 'black-hex', 'icon-size': 0.8,
+                  'icon-allow-overlap': true, 'icon-ignore-placement': true }
+      });
+      map.on('click', 'monuments-sym', (e) => {
+        const p = e.features[0].properties;
+        new mapboxgl.Popup().setLngLat(e.lngLat)
+          .setHTML(`<strong>${p.marker}</strong>${p.description || ''}`).addTo(map);
+      });
+      map.on('mouseenter', 'monuments-sym', () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'monuments-sym', () => map.getCanvas().style.cursor = '');
+
       // Popups
       const popup = new mapboxgl.Popup({ closeButton: false });
       [['day-fill','Day Survey ROW'], ['arsenlis-fill','Arsenlis ROW'], ['construction-line','Reconstructed roadway footprint'], ['proposed-line','Proposed Boundary'], ['cl49-line','49.5 ft around centerline']].forEach(([id]) => {
@@ -675,6 +788,8 @@
       setVisible(['proposed-line'], e.target.checked));
     document.getElementById('toggle-cl49').addEventListener('change', e =>
       setVisible(['cl49-line'], e.target.checked));
+    document.getElementById('toggle-monuments').addEventListener('change', e =>
+      setVisible(['monuments-sym'], e.target.checked));
     document.getElementById('fit-btn').addEventListener('click', () =>
       map.fitBounds(bounds, { padding: 80 }));
   </script>
